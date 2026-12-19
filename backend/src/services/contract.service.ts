@@ -209,6 +209,36 @@ export async function buildInitiateDisputeTx(
   return prepared.toXDR();
 }
 
+/**
+ * Builds an unsigned Soroban transaction XDR (base64) for `resolve_dispute(trade_id, mediator, seller_gets_bps)`.
+ */
+export async function buildResolveDisputeTx(
+  trade: { tradeId: string },
+  mediatorAddress: string,
+  sellerGetsBps: number,
+): Promise<string> {
+  const server = getRpcServer(getRpcUrl());
+  const account = await getRpcAccount(server, mediatorAddress);
+  const contract = new StellarSdk.Contract(getEscrowContractId());
+  const transaction = new StellarSdk.TransactionBuilder(account, {
+    fee: StellarSdk.BASE_FEE,
+    networkPassphrase: getNetworkPassphrase(),
+  })
+    .addOperation(
+      contract.call(
+        "resolve_dispute",
+        StellarSdk.nativeToScVal(BigInt(trade.tradeId), { type: "u64" }),
+        StellarSdk.Address.fromString(mediatorAddress).toScVal(),
+        StellarSdk.nativeToScVal(sellerGetsBps, { type: "u32" }),
+      ),
+    )
+    .setTimeout(DEFAULT_TIMEOUT_SECONDS)
+    .build();
+
+  const prepared = await prepareRpcTransaction(server, transaction);
+  return prepared.toXDR();
+}
+
 export class ContractService {
   private readonly rpcServer: StellarSdk.rpc.Server;
   private readonly contractId: string;

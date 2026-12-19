@@ -21,6 +21,13 @@ export const driverApi = {
     form.append('capturedAt', item.capturedAt);
     form.append('durationSec', String(item.durationSec));
     if (item.note) form.append('note', item.note);
+    if (item.location) {
+      form.append('lat', String(item.location.lat));
+      form.append('lng', String(item.location.lng));
+      if (item.location.accuracy !== undefined) {
+        form.append('accuracy', String(item.location.accuracy));
+      }
+    }
     // React Native's FormData accepts a { uri, name, type } descriptor.
     form.append('file', { uri: item.videoUri, name: `${item.id}.mp4`, type: 'video/mp4' } as unknown as Blob);
 

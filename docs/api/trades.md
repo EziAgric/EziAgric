@@ -171,7 +171,55 @@ this endpoint.
 
 ## Evidence
 
-`GET /trades/:id/evidence` - list evidence records attached to a trade (photos, documents, etc. referenced by IPFS CID). Streaming/upload of the underlying files is handled by `GET /evidence/:cid/stream` and `POST /evidence/video`.
+`GET /trades/:id/evidence` - list evidence records attached to a trade (photos, documents, etc. referenced by IPFS CID). Streaming/upload of the underlying files is handled by `GET /evidence/:cid/stream` and `POST /evidence`.
+
+`POST /evidence` (alias `POST /evidence/video`) - upload an MP4/WebM video as
+multipart form data.
+
+| Field | Required | Notes |
+|---|---|---|
+| `tradeId` | Yes | |
+| `file` | Yes | `video/mp4` or `video/webm`, up to 50 MB |
+| `contentHash` | Yes | SHA-256 of the file, hex |
+| `lat`, `lng` | No | GPS position in degrees; send both or neither |
+| `accuracy` | No | Accuracy radius in metres |
+
+`GET /evidence/:id` - one evidence record by numeric id, including `lat`, `lng`
+and `accuracy` (`null` when not submitted). Open to the trade's buyer and
+seller and to admins. Coordinates are redacted with the rest of the metadata
+once the retention period has passed.
+
+## Reviews
+
+`POST /trades/:id/review` - rate the other party of a settled trade.
+
+```json
+{ "rating": 5, "comment": "Goods arrived on time" }
+```
+
+`rating` is a whole number from 1 to 5; `comment` is optional, up to 500
+characters. Returns `201` with the review, `403` if the caller is not the buyer
+or seller, `404` for an unknown trade, `409` if the caller already reviewed the
+trade, and `422` if the trade is not completed and has no resolved dispute.
+
+## Dispute review
+
+Both endpoints take the trade id and answer `403` unless the caller is the
+mediator assigned to the dispute (`Dispute.mediatorAddress`).
+
+`GET /disputes/:id/review` - both parties' statements (the dispute reason and
+their trade notes), delivery videos and the trade's financial terms.
+
+`POST /disputes/:id/ruling` - record a ruling.
+
+```json
+{ "outcome": "partial", "sellerPercent": 70, "notes": "Two of ten bags were wet" }
+```
+
+`outcome` is `buyer`, `seller` or `partial`; `sellerPercent` (1-99) is required
+for `partial`. The response contains `unsignedXdr`, the `resolve_dispute`
+transaction for the mediator to sign. Funds move only when it is confirmed on
+chain, and a ruling can be re-submitted until then.
 
 ## Audit history
 

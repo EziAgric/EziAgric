@@ -186,8 +186,8 @@ received (ratings are 1–5), then clamps. The recompute endpoints do not includ
 reviews, so a stored score can differ from the one returned by the GET endpoint
 for wallets with reviews.
 
-Reviews are created by `ReputationService.submitTradeReview`, which is not
-exposed by any route in `reputation.routes.ts`.
+Reviews are created by `POST /trades/:id/review`; see
+[Trades API](trades.md#reviews).
 
 ## Security notes
 
