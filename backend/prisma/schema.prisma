@@ -155,6 +155,7 @@ model Trade {
   watchlistEntries UserWatchlist[]
   releaseMilestones EscrowReleaseMilestone[]
   flags           TradeFlag[]
+  reviews         TradeReview[]
 
   @@index([tradeId])
   @@index([buyerAddress])
@@ -162,6 +163,24 @@ model Trade {
   @@index([status])
   @@index([buyerAddress, status, createdAt])
   @@index([sellerAddress, status, createdAt])
+}
+
+/// TradeReview is a counterparty's post-settlement rating of the other party.
+/// The unique constraint enforces one review per reviewer per trade.
+model TradeReview {
+  id              String   @id @default(uuid())
+  tradeId         String   @db.VarChar(255)
+  reviewerAddress String   @db.VarChar(255)
+  revieweeAddress String   @db.VarChar(255)
+  /// Star rating, 1-5.
+  rating          Int
+  comment         String?  @db.Text
+  createdAt       DateTime @default(now())
+
+  trade Trade @relation(fields: [tradeId], references: [tradeId], onDelete: Cascade)
+
+  @@unique([tradeId, reviewerAddress])
+  @@index([revieweeAddress, createdAt])
 }
 
 /// TradeFlag records a user's report of a suspicious trade for admin moderation.
@@ -257,6 +276,12 @@ model Dispute {
   evidenceDeadline   DateTime?
   /// Number of times the evidence deadline has been extended (max 2)
   deadlineExtensions Int        @default(0)
+  /// Assigned mediator's ruling: "buyer", "seller" or "partial"
+  rulingOutcome      String?    @db.VarChar(20)
+  /// Basis points passed to resolve_dispute as seller_gets_bps
+  rulingSellerBps    Int?
+  rulingNotes        String?    @db.Text
+  ruledAt            DateTime?
   categoryId   Int?
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
@@ -307,6 +332,13 @@ model TradeEvidence {
   createdAt   DateTime @default(now())
   /// Set when the seller retracts the evidence (soft delete).
   deletedAt   DateTime?
+  /// SHA-256 (hex) of the uploaded payload.
+  contentHash String?  @db.VarChar(64)
+  /// Optional GPS fix reported by the uploader's device (WGS 84 degrees).
+  lat         Float?
+  lng         Float?
+  /// Reported accuracy radius of the GPS fix, in metres.
+  accuracy    Float?
 
   trade Trade @relation(fields: [tradeId], references: [tradeId], onDelete: Cascade)
 

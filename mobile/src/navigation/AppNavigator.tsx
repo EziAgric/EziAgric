@@ -28,6 +28,7 @@ import MediatorDisputeReviewScreen from '../screens/MediatorDisputeReviewScreen'
 import ProfileScreen from '../screens/ProfileScreen';
 import TrustScoreScreen from '../screens/TrustScoreScreen';
 import LeaveReviewScreen from '../screens/LeaveReviewScreen';
+import TradeReviewScreen from '../screens/TradeReviewScreen';
 import SecuritySettingsScreen from '../screens/SecuritySettingsScreen';
 import { useDeepLink } from '../hooks/useDeepLink';
 import {
@@ -139,6 +140,7 @@ export function AppNavigator({ isAuthenticated }: AppNavigatorProps) {
         <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="TrustScore" component={TrustScoreScreen} />
         <Stack.Screen name="LeaveReview" component={LeaveReviewScreen} />
+        <Stack.Screen name="TradeReview" component={TradeReviewScreen} />
         <Stack.Screen name="SecuritySettings" component={SecuritySettingsScreen} />
       </Stack.Navigator>
     </NavigationContainer>

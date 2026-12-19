@@ -48,7 +48,7 @@
           "category": ["BROWSABLE", "DEFAULT"]
         }
       ],
-      "permissions": ["android.permission.ACCESS_COARSE_LOCATION"]
+      "permissions": ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -66,6 +66,12 @@
         {
           "cameraPermission": "Amana uses the camera so you can photograph produce for your listings.",
           "photosPermission": "Amana accesses your photos so you can add pictures to your listings."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Amana records where a delivery video was filmed so mediators can verify the handover location."
         }
       ],
       [

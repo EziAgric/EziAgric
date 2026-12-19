@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,8 @@ import {
   MIN_ATTESTATION_SECONDS,
   type RecordedVideo,
 } from '../lib/attestationVideo';
+import { getGpsFix } from '../lib/deviceLocation';
+import type { GpsFix } from '../types/driver';
 
 type Props = StackScreenProps<RootStackParamList, 'DriverAttestation'>;
 
@@ -30,6 +32,8 @@ export default function DriverAttestationScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const [video, setVideo] = useState<RecordedVideo | null>(null);
   const [note, setNote] = useState('');
+  // Started when the video is recorded, so the fix matches where it was filmed.
+  const gpsFix = useRef<Promise<GpsFix | null> | null>(null);
   const [recording, setRecording] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,6 +51,7 @@ export default function DriverAttestationScreen({ route, navigation }: Props) {
         Alert.alert('Video not accepted', problem);
         return;
       }
+      gpsFix.current = getGpsFix();
       setVideo(recorded);
     } catch (err) {
       Alert.alert('Camera', err instanceof Error ? err.message : 'Could not record video');
@@ -62,6 +67,7 @@ export default function DriverAttestationScreen({ route, navigation }: Props) {
       // Save first: from here on the attestation survives app restarts and
       // being offline. Uploading is best-effort and retried automatically.
       const videoUri = await persistVideo(video.uri);
+      const location = await gpsFix.current;
       await queueAttestation({
         manifestId,
         tradeId,
@@ -70,6 +76,7 @@ export default function DriverAttestationScreen({ route, navigation }: Props) {
         videoUri,
         durationSec: video.durationSec,
         capturedAt: new Date().toISOString(),
+        ...(location ? { location } : {}),
       });
 
       const result = await attestationQueue.flush().catch(() => null);
