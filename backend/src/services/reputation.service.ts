@@ -1,4 +1,5 @@
-import { PrismaClient, TradeStatus } from "@prisma/client";
+import { Prisma, PrismaClient, TradeStatus } from "@prisma/client";
+import { AppError, ErrorCode } from "../errors/errorCodes";
 
 /**
  * Trust score calculation spec.
@@ -137,6 +138,14 @@ export function sanitizeReviewComment(comment: string): string {
   }
   sanitized = sanitized.replace(/\s+/g, " ").trim();
   return sanitized.slice(0, MAX_COMMENT_LENGTH);
+}
+
+function duplicateReviewError(): AppError {
+  return new AppError(
+    ErrorCode.DOMAIN_ERROR,
+    "A review has already been submitted for this trade",
+    409,
+  );
 }
 
 export class ReputationService {
@@ -381,7 +390,7 @@ export class ReputationService {
     const reviewerAddress = input.reviewerAddress.toLowerCase();
 
     if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) {
-      throw new Error("Rating must be an integer between 1 and 5");
+      throw new AppError(ErrorCode.VALIDATION_ERROR, "Rating must be an integer between 1 and 5", 400);
     }
 
     const trade = await this.prisma.trade.findUnique({
@@ -389,14 +398,18 @@ export class ReputationService {
     });
 
     if (!trade) {
-      throw new Error("Trade not found");
+      throw new AppError(ErrorCode.TRADE_NOT_FOUND, "Trade not found", 404);
     }
 
-    const isBuyer = trade.buyerAddress === reviewerAddress;
-    const isSeller = trade.sellerAddress === reviewerAddress;
+    const isBuyer = trade.buyerAddress.toLowerCase() === reviewerAddress;
+    const isSeller = trade.sellerAddress.toLowerCase() === reviewerAddress;
 
     if (!isBuyer && !isSeller) {
-      throw new Error("Only trade counterparties may submit a review");
+      throw new AppError(
+        ErrorCode.TRADE_ACCESS_DENIED,
+        "Only trade counterparties may submit a review",
+        403,
+      );
     }
 
     const dispute = await this.prisma.dispute.findFirst({
@@ -406,7 +419,11 @@ export class ReputationService {
       dispute !== null && (dispute.status === "RESOLVED" || dispute.status === "CLOSED");
 
     if (trade.status !== TradeStatus.COMPLETED && !disputeResolved) {
-      throw new Error("Reviews are only allowed after completion or a resolved dispute");
+      throw new AppError(
+        ErrorCode.TRADE_INVALID_STATUS,
+        "Reviews are only allowed after completion or a resolved dispute",
+        422,
+      );
     }
 
     const existing = await this.prisma.tradeReview.findUnique({
@@ -419,21 +436,30 @@ export class ReputationService {
     });
 
     if (existing) {
-      throw new Error("A review has already been submitted for this trade");
+      throw duplicateReviewError();
     }
 
-    const revieweeAddress = isBuyer ? trade.sellerAddress : trade.buyerAddress;
+    const revieweeAddress = (isBuyer ? trade.sellerAddress : trade.buyerAddress).toLowerCase();
     const comment = input.comment ? sanitizeReviewComment(input.comment) : null;
 
-    const review = await this.prisma.tradeReview.create({
-      data: {
-        tradeId: input.tradeId,
-        reviewerAddress,
-        revieweeAddress,
-        rating: input.rating,
-        comment,
-      },
-    });
+    const review = await this.prisma.tradeReview
+      .create({
+        data: {
+          tradeId: input.tradeId,
+          reviewerAddress,
+          revieweeAddress,
+          rating: input.rating,
+          comment,
+        },
+      })
+      .catch((error: unknown) => {
+        // A concurrent submission can pass the check above; the unique
+        // constraint is what actually enforces one review per reviewer.
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          throw duplicateReviewError();
+        }
+        throw error;
+      });
 
     return {
       id: review.id,

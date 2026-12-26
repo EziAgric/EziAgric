@@ -148,6 +148,24 @@ empty `balances` array rather than a `404` - "not funded" and "no balances"
 are treated as the same client-visible state. `400` for a malformed address
 (must be 56 characters starting with `G`).
 
+## cNGN balance
+
+`GET /accounts/:address/balance`
+
+**Response `200`**
+
+```json
+{ "address": "GAAA...WHF", "asset": "cNGN", "available": "250.0000000", "locked": "100.0000000" }
+```
+
+- `available` - cNGN in the wallet that can be spent, net of open DEX offers.
+- `locked` - cNGN in open DEX offers plus the account's deposits on funded,
+  delivered or disputed trades, which the escrow contract holds.
+
+Cached in Redis for 30 seconds. `400` for an invalid address, `404` if the
+account does not exist on the network, `502` if Horizon is unavailable. Set
+`CNGN_ISSUER` to count only the asset from that issuer.
+
 ## Account creation
 
 `POST /stellar/account/create`

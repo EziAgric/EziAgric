@@ -3302,6 +3302,19 @@ paths:
                 file:
                   type: string
                   format: binary
+                lat:
+                  type: number
+                  minimum: -90
+                  maximum: 90
+                  description: GPS latitude. Optional; must be sent together with `lng`.
+                lng:
+                  type: number
+                  minimum: -180
+                  maximum: 180
+                accuracy:
+                  type: number
+                  minimum: 0
+                  description: GPS accuracy radius in metres.
               required: [tradeId, contentHash, file]
       responses:
         "201":
