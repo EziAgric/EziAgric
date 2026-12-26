@@ -19,6 +19,8 @@ import { createNotificationPreferencesRouter } from "./notifications.preferences
 import { createNotificationsRouter } from "./notifications.inapp.routes";
 import { disputeRoutes } from "./dispute.routes";
 import { disputeCategoryRoutes } from "./disputeCategory.routes";
+import { createCommoditiesRouter } from "./commodities";
+import { createListingsRouter } from "./listings";
 import userRoutes from "./user.routes";
 import reputationRoutes from "./reputation.routes";
 import { stellarFeesRoutes } from "./stellar.fees";
@@ -31,6 +33,7 @@ import { createContractStateRouter } from "./contract.state.routes";
 import { createTreasuryRouter } from "./treasury.routes";
 import { webhooksRoutes } from "./webhooks.routes";
 import { createPrivacyRouter } from "./privacy.routes";
+import { createCoopsRouter } from "./coops";
 
 /**
  * Aggregates every consumer-facing API route into a single router mounted at
@@ -94,11 +97,18 @@ export function createPublicApiRouter(): Router {
   // Goals analytics: GET /goals
   router.use("/goals", createGoalsRouter());
 
+  // Cooperative membership: GET /coops/:id/members and GET /coops/:id/members/:userId
+  router.use("/coops", createCoopsRouter());
+
   // Disputes: GET /disputes, GET /disputes/:id/review and POST /disputes/:id/ruling
   router.use("/disputes", disputeRoutes);
 
   // Dispute categories: CRUD /dispute-categories
   router.use("/dispute-categories", disputeCategoryRoutes);
+
+  // Marketplace: GET /commodities/categories, GET/POST /listings
+  router.use("/commodities", createCommoditiesRouter());
+  router.use("/listings", createListingsRouter());
 
   // Stellar network endpoints
   router.use("/stellar/fees", stellarFeesRoutes);

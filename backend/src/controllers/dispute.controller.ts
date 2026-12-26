@@ -14,6 +14,15 @@ const listDisputesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
+const disputeHistoryQuerySchema = listDisputesQuerySchema.pick({
+  page: true,
+  limit: true,
+});
+
+const disputeIdParamSchema = z.object({
+  id: z.coerce.number().int().positive("ID must be a positive integer"),
+});
+
 const transitionDisputeSchema = z.object({
   status: z.enum(["UNDER_REVIEW", "RESOLVED", "CLOSED"]),
 });
@@ -110,6 +119,55 @@ export class DisputeController {
     }
   };
 
+  public listUserDisputes = async (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    const callerAddress = req.user?.walletAddress?.trim();
+    if (!callerAddress) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    const { page, limit } = req.query as any;
+
+    try {
+      const result = await this.disputeService.listUserDisputes(callerAddress, {
+        page,
+        limit,
+      });
+
+      res.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  public getUserDispute = async (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    const callerAddress = req.user?.walletAddress?.trim();
+    if (!callerAddress) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    try {
+      const dispute = await this.disputeService.getUserDispute(
+        Number(req.params.id),
+        callerAddress,
+      );
+      if (!dispute) {
+        return res.status(404).json({ error: "Dispute not found" });
+      }
+
+      res.status(200).json(dispute);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   public transitionDisputeStatus = async (
     req: AuthRequest,
     res: Response,
@@ -155,6 +213,14 @@ export function createDisputeRouter(prisma = defaultPrisma) {
     disputeController.listMediatorDisputes,
   );
 
+  // Literal path first so "history" is never read as a dispute id.
+  router.get(
+    "/history",
+    authMiddleware,
+    validateRequest({ query: disputeHistoryQuerySchema }),
+    disputeController.listUserDisputes,
+  );
+
   // Case file for the assigned mediator; `:id` is the trade id, as for /transition.
   router.get("/:id/review", authMiddleware, disputeController.getDisputeReview);
 
@@ -163,6 +229,13 @@ export function createDisputeRouter(prisma = defaultPrisma) {
     authMiddleware,
     validateRequest({ body: submitRulingSchema }),
     disputeController.submitRuling,
+  );
+
+  router.get(
+    "/:id",
+    authMiddleware,
+    validateRequest({ params: disputeIdParamSchema }),
+    disputeController.getUserDispute,
   );
 
   router.post(

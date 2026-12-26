@@ -10,9 +10,13 @@ const optionalCoordinate = (min: number, max: number) =>
     z.number().finite().min(min).max(max).optional(),
   );
 
+const TRADE_ID_REGEX = /^(\d+|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+
 export const uploadEvidenceSchema = z
   .object({
-    tradeId: z.string().uuid("Invalid trade ID format"),
+    // On-chain trade IDs are numeric (u64); UUIDs stay accepted for existing clients.
+    tradeId: z.string().regex(TRADE_ID_REGEX, "Invalid trade ID format"),
+    // Presence and format are enforced by EvidenceService.uploadVideoEvidence.
     contentHash: z.string().optional(),
     lat: optionalCoordinate(-90, 90),
     lng: optionalCoordinate(-180, 180),
