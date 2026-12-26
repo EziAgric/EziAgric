@@ -48,7 +48,7 @@
           "category": ["BROWSABLE", "DEFAULT"]
         }
       ],
-      "permissions": ["android.permission.ACCESS_COARSE_LOCATION"]
+      "permissions": ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -58,14 +58,27 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Amana uses Face ID to protect trade confirmations and settlement approvals."
+          "faceIDPermission": "Amana uses Face ID to log you in and to protect trade confirmations and settlement approvals."
         }
       ],
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Amana uses the camera so you can photograph produce for your listings.",
+          "cameraPermission": "Amana uses the camera so you can photograph produce for your listings and scan wallet QR codes.",
           "photosPermission": "Amana accesses your photos so you can add pictures to your listings."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Amana uses your location to show mediators where delivery evidence was recorded."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Amana uses the camera so you can photograph produce for your listings and scan wallet QR codes.",
+          "recordAudioAndroid": false
         }
       ],
       [

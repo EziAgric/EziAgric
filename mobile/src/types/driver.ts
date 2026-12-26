@@ -14,6 +14,13 @@ export interface AssignedManifest {
   deliveryAttestedAt?: string | null;
 }
 
+/** Device location when the video was recorded. `accuracy` is a radius in metres. */
+export interface GpsFix {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+}
+
 export interface QueuedAttestation {
   /** Local id; also sent as the Idempotency-Key so a retried upload is never applied twice. */
   id: string;
@@ -25,6 +32,8 @@ export interface QueuedAttestation {
   videoUri: string;
   durationSec: number;
   capturedAt: string;
+  /** Absent when permission was denied or no fix was available. */
+  location?: GpsFix;
   createdAt: string;
   /** Server-side failures counted against `maxAttempts`; plain "offline" does not count. */
   attempts: number;

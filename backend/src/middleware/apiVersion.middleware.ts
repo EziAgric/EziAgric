@@ -37,11 +37,14 @@ export const PUBLIC_API_BASE_PATHS: readonly string[] = [
   "/goals",
   "/disputes",
   "/dispute-categories",
+  "/commodities",
+  "/listings",
   "/stellar",
   "/contract",
   "/treasury",
   "/webhooks",
   "/evidence",
+  "/accounts",
 ];
 
 /** Marker placed on the request so downstream logging can distinguish traffic. */

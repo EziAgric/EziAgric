@@ -9,6 +9,7 @@ import WalletConnectScreen from '../screens/WalletConnectScreen';
 import TradeListScreen from '../screens/TradeListScreen';
 import TradeDetailScreen from '../screens/TradeDetailScreen';
 import DisputeDetailScreen from '../screens/DisputeDetailScreen';
+import DisputeHistoryScreen from '../screens/DisputeHistoryScreen';
 import CreateTradeScreen from '../screens/CreateTradeScreen';
 import MarketplaceScreen from '../screens/MarketplaceScreen';
 import ListingDetailScreen from '../screens/ListingDetailScreen';
@@ -28,6 +29,7 @@ import MediatorDisputeReviewScreen from '../screens/MediatorDisputeReviewScreen'
 import ProfileScreen from '../screens/ProfileScreen';
 import TrustScoreScreen from '../screens/TrustScoreScreen';
 import LeaveReviewScreen from '../screens/LeaveReviewScreen';
+import TradeReviewScreen from '../screens/TradeReviewScreen';
 import SecuritySettingsScreen from '../screens/SecuritySettingsScreen';
 import { useDeepLink } from '../hooks/useDeepLink';
 import {
@@ -120,6 +122,7 @@ export function AppNavigator({ isAuthenticated }: AppNavigatorProps) {
         <Stack.Screen name="TradeList" component={TradeListScreen} />
         <Stack.Screen name="TradeDetail" component={TradeDetailScreen} />
         <Stack.Screen name="DisputeDetail" component={DisputeDetailScreen} />
+        <Stack.Screen name="DisputeHistory" component={DisputeHistoryScreen} />
         <Stack.Screen name="CreateTrade" component={CreateTradeScreen} />
         <Stack.Screen name="Marketplace" component={MarketplaceScreen} />
         <Stack.Screen name="ListingDetail" component={ListingDetailScreen} />
@@ -139,6 +142,7 @@ export function AppNavigator({ isAuthenticated }: AppNavigatorProps) {
         <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="TrustScore" component={TrustScoreScreen} />
         <Stack.Screen name="LeaveReview" component={LeaveReviewScreen} />
+        <Stack.Screen name="TradeReview" component={TradeReviewScreen} />
         <Stack.Screen name="SecuritySettings" component={SecuritySettingsScreen} />
       </Stack.Navigator>
     </NavigationContainer>

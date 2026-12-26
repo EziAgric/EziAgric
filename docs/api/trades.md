@@ -36,12 +36,46 @@ Supports `Idempotency-Key` (see [overview.md](./overview.md#idempotency)).
   "sellerAddress": "GBBB...C4",
   "amountUsdc": "125.1234567",
   "buyerLossBps": 5000,
-  "sellerLossBps": 5000
+  "sellerLossBps": 5000,
+  "commodity": "Maize",
+  "quantity": "500",
+  "unit": "kg"
 }
 ```
 
 `buyerLossBps` / `sellerLossBps` are basis points (0-10000) describing how a
 dispute loss would be split between the two parties.
+
+`commodity`, `quantity` and `unit` are optional strings. They are stored
+off-chain only and appear in the [CSV export](#export-completed-trades).
+
+**Several sellers**
+
+To split the proceeds, for example between the members of a farmer
+cooperative, send `sellers` instead of `sellerAddress`:
+
+```json
+{
+  "sellers": [
+    { "address": "GBBB...C4", "sharePercent": 60 },
+    { "address": "GCCC...D8", "sharePercent": 40 }
+  ],
+  "amountUsdc": "125.1234567",
+  "buyerLossBps": 5000,
+  "sellerLossBps": 5000
+}
+```
+
+- 1 to 20 sellers, each listed once. The buyer cannot be one of them.
+- `sharePercent` is greater than 0 with at most 2 decimals, and all shares sum
+  to exactly 100.
+- `buyerLossBps` / `sellerLossBps` must be multiples of 100.
+- The first seller is the **lead seller**. It becomes the trade's
+  `sellerAddress` and is the only seller who can submit the manifest, open a
+  dispute, accept a partial delivery or refund. The others can read the trade.
+- Every payout to the seller side (release, partial delivery, dispute) is split
+  by share on-chain. Shares round down to the token's smallest unit and the
+  last seller receives the remainder.
 
 **Response `201`**
 
@@ -59,7 +93,7 @@ dispute loss would be split between the two parties.
 
 `GET /trades`
 
-Paginated list of trades where the caller is buyer or seller. See
+Paginated list of trades where the caller is buyer or one of the sellers. See
 [overview.md](./overview.md#pagination) for `page`/`limit`/`sort`.
 
 **Query parameters**
@@ -94,10 +128,37 @@ Response shape is intentionally open-ended (`additionalProperties: true` in
 the OpenAPI spec) since new aggregates get added over time; treat unknown
 fields as forward-compatible additions.
 
+## Export completed trades
+
+`GET /trades/export.csv`
+
+Streams a CSV of every `COMPLETED` trade where the caller is buyer or seller,
+newest first, as an attachment named `trades-YYYY-MM-DD.csv` (today's UTC
+date).
+
+**Query parameters**
+
+| Param | Type | Notes |
+|---|---|---|
+| `from` | date | Earliest settlement date, `YYYY-MM-DD` or ISO 8601 datetime |
+| `to` | date | Latest settlement date; a plain date includes that whole UTC day |
+
+**Columns**
+
+| Column | Notes |
+|---|---|
+| `trade_id` | On-chain trade id |
+| `commodity` | Blank if it was not recorded when the trade was created |
+| `quantity` | Quantity with its unit, e.g. `500 kg`; blank if not recorded |
+| `price_cngn` | Total trade value held in escrow |
+| `counterparty` | Wallet address of the other party |
+| `settled_at` | Completion time, or the last update time if no completion time was recorded |
+| `platform_fee` | Fee at the standard 1% rate. Blank for disputed trades, whose fee depends on the mediator's ruling |
+
 ## Fetch a trade
 
 `GET /trades/:id` - returns the [`TradeSummary`](#trade-object-fields) for a
-single trade. `403` if the caller is neither buyer, seller, nor an admin;
+single trade. `403` if the caller is neither buyer, one of the sellers, nor an admin;
 `404` if the trade doesn't exist.
 
 ## Deposit
@@ -171,7 +232,55 @@ this endpoint.
 
 ## Evidence
 
-`GET /trades/:id/evidence` - list evidence records attached to a trade (photos, documents, etc. referenced by IPFS CID). Streaming/upload of the underlying files is handled by `GET /evidence/:cid/stream` and `POST /evidence/video`.
+`GET /trades/:id/evidence` - list evidence records attached to a trade (photos, documents, etc. referenced by IPFS CID). Streaming/upload of the underlying files is handled by `GET /evidence/:cid/stream` and `POST /evidence`.
+
+`POST /evidence` (alias `POST /evidence/video`) - upload an MP4/WebM video as
+multipart form data.
+
+| Field | Required | Notes |
+|---|---|---|
+| `tradeId` | Yes | |
+| `file` | Yes | `video/mp4` or `video/webm`, up to 50 MB |
+| `contentHash` | Yes | SHA-256 of the file, hex |
+| `lat`, `lng` | No | GPS position in degrees; send both or neither |
+| `accuracy` | No | Accuracy radius in metres |
+
+`GET /evidence/:id` - one evidence record by numeric id, including `lat`, `lng`
+and `accuracy` (`null` when not submitted). Open to the trade's buyer and
+seller and to admins. Coordinates are redacted with the rest of the metadata
+once the retention period has passed.
+
+## Reviews
+
+`POST /trades/:id/review` - rate the other party of a settled trade.
+
+```json
+{ "rating": 5, "comment": "Goods arrived on time" }
+```
+
+`rating` is a whole number from 1 to 5; `comment` is optional, up to 500
+characters. Returns `201` with the review, `403` if the caller is not the buyer
+or seller, `404` for an unknown trade, `409` if the caller already reviewed the
+trade, and `422` if the trade is not completed and has no resolved dispute.
+
+## Dispute review
+
+Both endpoints take the trade id and answer `403` unless the caller is the
+mediator assigned to the dispute (`Dispute.mediatorAddress`).
+
+`GET /disputes/:id/review` - both parties' statements (the dispute reason and
+their trade notes), delivery videos and the trade's financial terms.
+
+`POST /disputes/:id/ruling` - record a ruling.
+
+```json
+{ "outcome": "partial", "sellerPercent": 70, "notes": "Two of ten bags were wet" }
+```
+
+`outcome` is `buyer`, `seller` or `partial`; `sellerPercent` (1-99) is required
+for `partial`. The response contains `unsignedXdr`, the `resolve_dispute`
+transaction for the mediator to sign. Funds move only when it is confirmed on
+chain, and a ruling can be re-submitted until then.
 
 ## Audit history
 
@@ -202,8 +311,11 @@ model grows. The fields guaranteed to be present today:
 |---|---|---|
 | `tradeId` | string | Stable identifier, always present |
 | `buyerAddress` | string | Stellar public key |
-| `sellerAddress` | string | Stellar public key |
+| `sellerAddress` | string | Stellar public key. The lead seller on a multi-seller trade |
 | `amountUsdc` | string | Decimal string, not a float - do not parse with `parseFloat` for anything money-related |
 | `status` | string | One of the lifecycle statuses above |
+
+`GET /trades/:id` also returns `sellers` (`[{ address, sharePercent }]`) when the
+trade has more than one payee.
 
 Treat any other field on a trade object as informational and optional.

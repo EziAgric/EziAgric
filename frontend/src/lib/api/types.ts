@@ -64,10 +64,16 @@ export interface EvidenceResponse {
 export type { CreateTradeInput } from "@/lib/domain-schemas/trade";
 
 export interface CreateTradeRequest {
-  sellerAddress: string;
+  /** The only seller. Use `sellers` instead to split the proceeds. */
+  sellerAddress?: string;
+  /** Sellers sharing the proceeds, lead seller first. Shares sum to 100. */
+  sellers?: { address: string; sharePercent: number }[];
   amountUsdc: string;
   buyerLossBps: number;
   sellerLossBps: number;
+  commodity?: string;
+  quantity?: string;
+  unit?: string;
 }
 
 export interface CreateTradeResponse {
@@ -221,4 +227,60 @@ export interface ReputationResponse {
   disputedTrades: number;
   successRate: number;
   history: ReputationEvent[];
+}
+
+export interface DisputeStatementEntry {
+  source: "dispute_reason" | "note";
+  text: string;
+  createdAt: string;
+}
+
+export interface DisputeReviewVideo {
+  id: number;
+  url: string;
+  mimeType: string;
+  uploadedBy: string;
+  lat: number | null;
+  lng: number | null;
+  accuracy: number | null;
+  createdAt: string;
+}
+
+export interface DisputeReview {
+  id: number;
+  tradeId: string;
+  status: string;
+  createdAt: string;
+  mediatorAddress: string;
+  /** False once the trade has left DISPUTED or the dispute is closed. */
+  canRule: boolean;
+  buyerStatement: DisputeStatementEntry[];
+  sellerStatement: DisputeStatementEntry[];
+  videos: DisputeReviewVideo[];
+  trade: {
+    buyerAddress: string;
+    sellerAddress: string;
+    amountUsdc: string;
+    buyerLossBps: number;
+    sellerLossBps: number;
+    status: string;
+    fundedAt: string | null;
+    deliveredAt: string | null;
+  };
+}
+
+export type DisputeRulingOutcome = "buyer" | "seller" | "partial";
+
+export interface DisputeRulingRequest {
+  outcome: DisputeRulingOutcome;
+  /** Seller's share in percent (1-99). Required for a partial ruling. */
+  sellerPercent?: number;
+  notes: string;
+}
+
+export interface DisputeRulingResponse {
+  tradeId: string;
+  outcome: DisputeRulingOutcome;
+  sellerGetsBps: number;
+  unsignedXdr: string;
 }
