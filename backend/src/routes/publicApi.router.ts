@@ -31,6 +31,7 @@ import { createContractStateRouter } from "./contract.state.routes";
 import { createTreasuryRouter } from "./treasury.routes";
 import { webhooksRoutes } from "./webhooks.routes";
 import { createPrivacyRouter } from "./privacy.routes";
+import { createCoopsRouter } from "./coops";
 
 /**
  * Aggregates every consumer-facing API route into a single router mounted at
@@ -90,6 +91,9 @@ export function createPublicApiRouter(): Router {
 
   // Goals analytics: GET /goals
   router.use("/goals", createGoalsRouter());
+
+  // Cooperative membership: GET /coops/:id/members and GET /coops/:id/members/:userId
+  router.use("/coops", createCoopsRouter());
 
   // Disputes: GET /disputes
   router.use("/disputes", disputeRoutes);
