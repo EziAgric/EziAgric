@@ -1,12 +1,34 @@
 import { z } from "zod";
 
+// Multipart fields arrive as strings; blank values mean "not provided".
+const optionalCoordinate = (min: number, max: number) =>
+  z.preprocess(
+    (value: unknown) => {
+      if (typeof value !== "string") return value;
+      return value.trim() === "" ? undefined : Number(value);
+    },
+    z.number().finite().min(min).max(max).optional(),
+  );
+
 const TRADE_ID_REGEX = /^(\d+|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 
-export const uploadEvidenceSchema = z.object({
-  // On-chain trade IDs are numeric (u64); UUIDs stay accepted for existing clients.
-  tradeId: z.string().regex(TRADE_ID_REGEX, "Invalid trade ID format"),
-  // Presence and format are enforced by EvidenceService.uploadVideoEvidence.
-  contentHash: z.string().optional(),
+export const uploadEvidenceSchema = z
+  .object({
+    // On-chain trade IDs are numeric (u64); UUIDs stay accepted for existing clients.
+    tradeId: z.string().regex(TRADE_ID_REGEX, "Invalid trade ID format"),
+    // Presence and format are enforced by EvidenceService.uploadVideoEvidence.
+    contentHash: z.string().optional(),
+    lat: optionalCoordinate(-90, 90),
+    lng: optionalCoordinate(-180, 180),
+    accuracy: optionalCoordinate(0, Number.MAX_SAFE_INTEGER),
+  })
+  .refine(
+    (data: { lat?: number; lng?: number }) => (data.lat === undefined) === (data.lng === undefined),
+    { message: "lat and lng must be provided together", path: ["lat"] },
+  );
+
+export const evidenceIdParamSchema = z.object({
+  id: z.string().regex(/^\d+$/, "Evidence ID must be numeric"),
 });
 
 export const streamEvidenceParamSchema = z.object({
