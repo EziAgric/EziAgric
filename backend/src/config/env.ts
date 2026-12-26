@@ -79,6 +79,8 @@ export const envSchema = z.object({
   CONTRACT_ID: z.string().min(1).optional(),
   AMANA_ESCROW_CONTRACT_ID: z.string().min(1),
   USDC_CONTRACT_ID: z.string().min(1),
+  // Issuer of the cNGN asset. When unset, any asset with the code cNGN is counted.
+  CNGN_ISSUER: z.string().optional(),
 
   // Access control
   ADMIN_STELLAR_PUBKEYS: z.string().default(''),

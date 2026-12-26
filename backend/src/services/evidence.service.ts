@@ -1,6 +1,6 @@
 import axios from "axios";
 import { createHash } from "crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, TradeEvidence } from "@prisma/client";
 import { prisma as defaultPrisma } from "../lib/db";
 import { ContractService } from "./contract.service";
 import { IPFSService, ServiceUnavailableError } from "./ipfs.service";
@@ -87,7 +87,7 @@ function getEvidenceMetadataRetentionDays(): number {
     return env.EVIDENCE_METADATA_RETENTION_DAYS;
 }
 
-function isEvidenceMetadataExpired(createdAt: Date): boolean {
+export function isEvidenceMetadataExpired(createdAt: Date): boolean {
     const retentionMs = getEvidenceMetadataRetentionDays() * 24 * 60 * 60 * 1000;
     return Date.now() - createdAt.getTime() > retentionMs;
 }
@@ -100,6 +100,14 @@ export function normalizeSha256(value: string): string {
 /** Compute the SHA-256 hex digest of a buffer. */
 export function computeSha256(buffer: Buffer): string {
     return createHash("sha256").update(buffer).digest("hex");
+}
+
+/** GPS fix captured by the uploader's device. */
+export interface EvidenceLocation {
+    lat: number;
+    lng: number;
+    /** Accuracy radius in metres. */
+    accuracy?: number;
 }
 
 type EvidenceDatabase = {
@@ -148,37 +156,65 @@ export class EvidenceService {
             orderBy: { createdAt: "asc" },
         });
 
-        return records.map((r) => {
-            const retentionExpired = isEvidenceMetadataExpired(r.createdAt);
-            const derived = r as typeof r & {
-                thumbnailCid?: string | null;
-                lowResCid?: string | null;
-                transcodeStatus?: string | null;
-                contentHash?: string | null;
-            };
-            return {
-                id: r.id,
-                cid: retentionExpired ? "redacted" : r.cid,
-                filename: retentionExpired ? "redacted" : r.filename,
-                mimeType: r.mimeType,
-                uploadedBy: retentionExpired && !isAdmin ? "redacted" : r.uploadedBy,
-                url: retentionExpired ? null : this.resolveGatewayUrl(r.cid),
-                contentHash: derived.contentHash ?? null,
-                thumbnailCid: retentionExpired ? null : derived.thumbnailCid ?? null,
-                thumbnailUrl:
-                    retentionExpired || !derived.thumbnailCid
-                        ? null
-                        : this.resolveGatewayUrl(derived.thumbnailCid),
-                lowResCid: retentionExpired ? null : derived.lowResCid ?? null,
-                lowResUrl:
-                    retentionExpired || !derived.lowResCid
-                        ? null
-                        : this.resolveGatewayUrl(derived.lowResCid),
-                transcodeStatus: derived.transcodeStatus ?? null,
-                createdAt: r.createdAt,
-                retentionExpired,
-            };
+        return records.map((r) => this.toEvidenceView(r, isAdmin));
+    }
+
+    /**
+     * Return a single evidence record, including its GPS fix when one was
+     * submitted. Same access rules as `getEvidenceByTradeId`.
+     */
+    async getEvidenceById(evidenceId: number, callerAddress: string) {
+        const evidence = await this.prisma.tradeEvidence.findUnique({
+            where: { id: evidenceId },
+            include: { trade: { select: { buyerAddress: true, sellerAddress: true } } },
         });
+        if (!evidence || evidence.deletedAt) throw new EvidenceNotFoundError();
+
+        const caller = callerAddress.toLowerCase();
+        const isAdmin = getAdminAllowlistLowercase().has(caller);
+        if (
+            evidence.trade.buyerAddress.toLowerCase() !== caller &&
+            evidence.trade.sellerAddress.toLowerCase() !== caller &&
+            !isAdmin
+        ) {
+            throw new EvidenceAccessDeniedError();
+        }
+
+        return { tradeId: evidence.tradeId, ...this.toEvidenceView(evidence, isAdmin) };
+    }
+
+    private toEvidenceView(r: TradeEvidence, isAdmin: boolean) {
+        const retentionExpired = isEvidenceMetadataExpired(r.createdAt);
+        const derived = r as typeof r & {
+            thumbnailCid?: string | null;
+            lowResCid?: string | null;
+            transcodeStatus?: string | null;
+        };
+        return {
+            id: r.id,
+            cid: retentionExpired ? "redacted" : r.cid,
+            filename: retentionExpired ? "redacted" : r.filename,
+            mimeType: r.mimeType,
+            uploadedBy: retentionExpired && !isAdmin ? "redacted" : r.uploadedBy,
+            url: retentionExpired ? null : this.resolveGatewayUrl(r.cid),
+            contentHash: r.contentHash ?? null,
+            lat: retentionExpired ? null : r.lat ?? null,
+            lng: retentionExpired ? null : r.lng ?? null,
+            accuracy: retentionExpired ? null : r.accuracy ?? null,
+            thumbnailCid: retentionExpired ? null : derived.thumbnailCid ?? null,
+            thumbnailUrl:
+                retentionExpired || !derived.thumbnailCid
+                    ? null
+                    : this.resolveGatewayUrl(derived.thumbnailCid),
+            lowResCid: retentionExpired ? null : derived.lowResCid ?? null,
+            lowResUrl:
+                retentionExpired || !derived.lowResCid
+                    ? null
+                    : this.resolveGatewayUrl(derived.lowResCid),
+            transcodeStatus: derived.transcodeStatus ?? null,
+            createdAt: r.createdAt,
+            retentionExpired,
+        };
     }
 
     /**
@@ -234,6 +270,7 @@ export class EvidenceService {
         callerAddress: string,
         file: Express.Multer.File,
         clientHash?: string,
+        location?: EvidenceLocation,
     ) {
         const trade = await this.prisma.trade.findUnique({ where: { tradeId } });
         if (!trade) throw new EvidenceTradeNotFoundError();
@@ -294,7 +331,12 @@ export class EvidenceService {
                 mimeType: file.mimetype,
                 uploadedBy: caller,
                 contentHash: computedHash,
-            } as any,
+                ...(location && {
+                    lat: location.lat,
+                    lng: location.lng,
+                    accuracy: location.accuracy ?? null,
+                }),
+            },
         });
 
         // Kick off background transcoding + thumbnail generation. The original

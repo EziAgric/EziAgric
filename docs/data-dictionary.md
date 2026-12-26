@@ -99,6 +99,10 @@ Dispute records created when buyers or sellers raise issues with a trade.
 | categoryId | INTEGER | Yes | Reference to DisputeCategory |
 | version | INTEGER | No | Optimistic locking version |
 | resolvedAt | TIMESTAMP(3) | Yes | Resolution timestamp |
+| rulingOutcome | VARCHAR(20) | Yes | Mediator's ruling: buyer, seller or partial |
+| rulingSellerBps | INTEGER | Yes | `seller_gets_bps` passed to the contract |
+| rulingNotes | TEXT | Yes | Mediator's reasons |
+| ruledAt | TIMESTAMP(3) | Yes | When the ruling was recorded |
 | createdAt | TIMESTAMP(3) | No | Creation timestamp |
 | updatedAt | TIMESTAMP(3) | No | Last update timestamp |
 
@@ -167,6 +171,28 @@ Driver and vehicle details for trade delivery.
 
 ---
 
+### TradeReview
+
+One post-settlement rating per reviewer per trade.
+
+| Column | Type | Nullable | Description |
+|--------|------|----------|-------------|
+| id | TEXT | No | Primary key (UUID) |
+| tradeId | VARCHAR(255) | No | Reference to trade |
+| reviewerAddress | VARCHAR(255) | No | Wallet address of the reviewer |
+| revieweeAddress | VARCHAR(255) | No | Wallet address of the rated party |
+| rating | INTEGER | No | Stars, 1-5 |
+| comment | TEXT | Yes | Optional comment |
+| createdAt | TIMESTAMP(3) | No | Creation timestamp |
+
+**Indexes:**
+- `TradeReview_tradeId_reviewerAddress_key` (UNIQUE)
+- `TradeReview_revieweeAddress_createdAt_idx`
+
+**Foreign Keys:** `TradeReview_tradeId_fkey` → Trade(tradeId)
+
+---
+
 ### TradeEvidence
 
 IPFS-stored evidence (videos, documents) for trades.
@@ -180,6 +206,10 @@ IPFS-stored evidence (videos, documents) for trades.
 | mimeType | VARCHAR(100) | No | MIME type of evidence |
 | uploadedBy | VARCHAR(255) | No | Uploader's wallet address |
 | createdAt | TIMESTAMP(3) | No | Creation timestamp |
+| contentHash | VARCHAR(64) | Yes | SHA-256 of the uploaded file |
+| lat | DOUBLE PRECISION | Yes | GPS latitude at recording |
+| lng | DOUBLE PRECISION | Yes | GPS longitude at recording |
+| accuracy | DOUBLE PRECISION | Yes | GPS accuracy radius in metres |
 
 **Indexes:**
 - `TradeEvidence_tradeId_idx`
