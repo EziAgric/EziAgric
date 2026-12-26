@@ -4,9 +4,9 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node init && next dev",
+    "build": "node init && next build",
+    "start": "node init && next start",
     "lint": "eslint",
     "test": "jest --config jest.config.ts",
     "test:watch": "jest --config jest.config.ts --watch",
@@ -16,7 +16,7 @@
     "test:e2e": "playwright test --config playwright.e2e.config.ts",
     "test:e2e:update": "playwright test --config playwright.e2e.config.ts --update-snapshots",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build",
+    "build-storybook": "node init && storybook build",
     "analyze": "ANALYZE=true next build"
   },
   "dependencies": {
