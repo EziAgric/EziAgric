@@ -79,6 +79,12 @@ const config: ExpoConfig = {
         locationWhenInUsePermission: 'Amana uses your location to show mediators where delivery evidence was recorded.',
       },
     ],
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission: 'Amana records where a delivery video was filmed so mediators can verify the handover location.',
+      },
+    ],
   ],
 };
 

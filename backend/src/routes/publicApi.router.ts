@@ -11,6 +11,7 @@ import { createEscrowScheduleRouter } from "./escrow.schedule.routes";
 import { createTradeManifestRouter } from "./trade.manifest.routes";
 import { createManifestRouter } from "./manifest.routes";
 import { createTradeNotesRouter } from "./trade.notes.routes";
+import { createTradeReviewRouter } from "./trade.review.routes";
 import { createEvidenceRouter } from "./evidence.routes";
 import { createAuditTrailRouter } from "./auditTrail.routes";
 import { createGoalsRouter } from "./goals.routes";
@@ -27,6 +28,7 @@ import { stellarTxStatusRoutes } from "./stellar.tx.status";
 import { stellarAssetRoutes } from "./stellar.asset";
 import { stellarAccountBalanceRoutes } from "./stellar.account.balance";
 import { stellarAccountCreateRoutes } from "./stellar.account.create";
+import { createAccountsRouter } from "./accounts";
 import { createContractStateRouter } from "./contract.state.routes";
 import { createTreasuryRouter } from "./treasury.routes";
 import { webhooksRoutes } from "./webhooks.routes";
@@ -79,11 +81,14 @@ export function createPublicApiRouter(): Router {
   // Notes: POST /trades/:id/notes and GET /trades/:id/notes
   router.use("/trades", createTradeNotesRouter());
 
+  // Reviews: POST /trades/:id/review
+  router.use("/trades", createTradeReviewRouter());
+
   // Manifest: POST /trades/:id/manifest
   router.use("/trades/:id/manifest", createTradeManifestRouter());
   router.use("/trades/:id/manifest", createManifestRouter());
 
-  // Evidence: GET /trades/:id/evidence and GET /evidence/:cid/stream
+  // Evidence: GET /trades/:id/evidence, POST /evidence, GET /evidence/:id and GET /evidence/:cid/stream
   router.use(createEvidenceRouter());
 
   // Audit trail: GET /trades/:id/history
@@ -95,7 +100,7 @@ export function createPublicApiRouter(): Router {
   // Cooperative membership: GET /coops/:id/members and GET /coops/:id/members/:userId
   router.use("/coops", createCoopsRouter());
 
-  // Disputes: GET /disputes
+  // Disputes: GET /disputes, GET /disputes/:id/review and POST /disputes/:id/ruling
   router.use("/disputes", disputeRoutes);
 
   // Dispute categories: CRUD /dispute-categories
@@ -112,6 +117,9 @@ export function createPublicApiRouter(): Router {
   router.use("/stellar/account", stellarAccountCreateRoutes);
   router.use("/stellar/account", stellarAccountBalanceRoutes);
   router.use("/contract", createContractStateRouter());
+
+  // cNGN balances: GET /accounts/:address/balance
+  router.use("/accounts", createAccountsRouter());
 
   // Treasury management
   router.use("/treasury", createTreasuryRouter());

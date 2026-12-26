@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -160,6 +160,22 @@ export default function TradeDetailScreen({ route, navigation }: Props) {
   useEffect(() => {
     fetchTrade(tradeId);
   }, [tradeId, fetchTrade]);
+
+  // Prompt for a rating when the trade settles, i.e. when a refresh moves it to
+  // COMPLETED. Opening a trade that was already completed does not prompt.
+  const lastSeen = useRef<{ tradeId: string; status: TradeStatus } | null>(null);
+  useEffect(() => {
+    if (!currentTrade) return;
+    const previous = lastSeen.current;
+    lastSeen.current = { tradeId: currentTrade.tradeId, status: currentTrade.status };
+    if (
+      previous?.tradeId === currentTrade.tradeId &&
+      previous.status !== 'COMPLETED' &&
+      currentTrade.status === 'COMPLETED'
+    ) {
+      navigation.navigate('TradeReview', { tradeId: currentTrade.tradeId });
+    }
+  }, [currentTrade, navigation]);
 
   // Action errors take precedence over stale load errors so a
   // background poll doesn't bury a still-relevant mutation banner —
