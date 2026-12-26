@@ -1,5 +1,6 @@
 import { NextFunction, Response } from "express";
 import { DisputeService, DisputeStatus } from "../services/dispute.service";
+import { DisputeReviewService, RulingInput } from "../services/dispute.review.service";
 import { prisma as defaultPrisma } from "../lib/db";
 import { authMiddleware, AuthRequest } from "../middleware/auth.middleware";
 import { validateRequest } from "../middleware/validateRequest";
@@ -26,8 +27,66 @@ const transitionDisputeSchema = z.object({
   status: z.enum(["UNDER_REVIEW", "RESOLVED", "CLOSED"]),
 });
 
+const submitRulingSchema = z
+  .object({
+    outcome: z.enum(["buyer", "seller", "partial"]),
+    sellerPercent: z.number().int().min(1).max(99).optional(),
+    notes: z.string().trim().min(1, "Ruling notes are required").max(2000),
+  })
+  .refine(
+    (data: { outcome: string; sellerPercent?: number }) =>
+      data.outcome !== "partial" || data.sellerPercent !== undefined,
+    { message: "sellerPercent is required for a partial ruling", path: ["sellerPercent"] },
+  );
+
 export class DisputeController {
-  constructor(private disputeService: DisputeService) {}
+  constructor(
+    private disputeService: DisputeService,
+    private disputeReviewService: DisputeReviewService,
+  ) {}
+
+  public getDisputeReview = async (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    const callerAddress = req.user?.walletAddress?.trim();
+    if (!callerAddress) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    try {
+      const review = await this.disputeReviewService.getReview(
+        req.params.id as string,
+        callerAddress,
+      );
+      res.status(200).json(review);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  public submitRuling = async (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    const callerAddress = req.user?.walletAddress?.trim();
+    if (!callerAddress) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    try {
+      const result = await this.disputeReviewService.submitRuling(
+        req.params.id as string,
+        callerAddress,
+        req.body as RulingInput,
+      );
+      res.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  };
 
   public listMediatorDisputes = async (
     req: AuthRequest,
@@ -142,7 +201,10 @@ export class DisputeController {
 export function createDisputeRouter(prisma = defaultPrisma) {
   const router = Router();
   const disputeService = new DisputeService(prisma);
-  const disputeController = new DisputeController(disputeService);
+  const disputeController = new DisputeController(
+    disputeService,
+    new DisputeReviewService(prisma),
+  );
 
   router.get(
     "/",
@@ -157,6 +219,16 @@ export function createDisputeRouter(prisma = defaultPrisma) {
     authMiddleware,
     validateRequest({ query: disputeHistoryQuerySchema }),
     disputeController.listUserDisputes,
+  );
+
+  // Case file for the assigned mediator; `:id` is the trade id, as for /transition.
+  router.get("/:id/review", authMiddleware, disputeController.getDisputeReview);
+
+  router.post(
+    "/:id/ruling",
+    authMiddleware,
+    validateRequest({ body: submitRulingSchema }),
+    disputeController.submitRuling,
   );
 
   router.get(

@@ -1,6 +1,5 @@
 import { Router, Request, Response, NextFunction } from "express";
 import multer from "multer";
-import { z } from "zod";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { AuthRequest } from "../services/auth.service";
 import {
@@ -17,16 +16,13 @@ import { validateRequest } from "../middleware/validateRequest";
 import { idempotencyMiddleware } from "../middleware/idempotency";
 import { 
     uploadEvidenceSchema, 
+    evidenceIdParamSchema,
     streamEvidenceParamSchema 
 } from "../schemas/evidence.schemas";
 import { tradeIdParamSchema } from "../schemas/trade.schemas";
 import { env } from "../config/env";
 import { createWalletRateLimiter } from "../lib/rateLimit";
 import { RATE_LIMIT_CONFIG } from "../config/rateLimit";
-
-const evidenceIdParamSchema = z.object({
-    id: z.string().regex(/^\d+$/, "Evidence ID must be numeric"),
-});
 
 const evidenceUploadLimiter = createWalletRateLimiter(RATE_LIMIT_CONFIG.evidenceUpload);
 
@@ -94,6 +90,31 @@ export function createEvidenceRouter(evidenceService = new EvidenceService()) {
         }
     );
 
+    // GET /evidence/:id — single evidence record, including its GPS fix
+    router.get(
+        "/evidence/:id",
+        authMiddleware,
+        validateRequest({ params: evidenceIdParamSchema }),
+        async (req: AuthRequest, res: Response) => {
+            const callerAddress = req.user?.walletAddress;
+            if (!callerAddress) {
+                res.status(401).json({ error: "Unauthorized" });
+                return;
+            }
+
+            try {
+                const record = await evidenceService.getEvidenceById(Number(req.params.id), callerAddress);
+                res.status(200).json(record);
+            } catch (err) {
+                if (err instanceof EvidenceNotFoundError || err instanceof EvidenceAccessDeniedError) {
+                    res.status(err.status).json({ error: err.message });
+                    return;
+                }
+                throw err;
+            }
+        }
+    );
+
     // GET /evidence/:cid/stream — proxy IPFS with range support
     router.get(
         "/evidence/:cid/stream", 
@@ -132,9 +153,10 @@ export function createEvidenceRouter(evidenceService = new EvidenceService()) {
         }
     );
 
-    // POST /evidence/video — upload a video file (MP4 / WebM, ≤ 50 MB) to IPFS
+    // POST /evidence (alias: /evidence/video) — upload a video file (MP4 / WebM, ≤ 50 MB)
+    // to IPFS, with an optional { lat, lng, accuracy } GPS fix
     router.post(
-        "/evidence/video",
+        ["/evidence", "/evidence/video"],
         authMiddleware,
         evidenceUploadLimiter,
         idempotencyMiddleware,
@@ -152,7 +174,8 @@ export function createEvidenceRouter(evidenceService = new EvidenceService()) {
                 return;
             }
 
-            const { tradeId, contentHash } = req.body;
+            const { tradeId, contentHash, lat, lng, accuracy } = req.body;
+            const location = lat !== undefined && lng !== undefined ? { lat, lng, accuracy } : undefined;
 
             try {
                 const result = await evidenceService.uploadVideoEvidence(
@@ -160,6 +183,7 @@ export function createEvidenceRouter(evidenceService = new EvidenceService()) {
                     callerAddress,
                     req.file,
                     contentHash,
+                    location,
                 );
                 res.status(201).json(result);
             } catch (err) {
