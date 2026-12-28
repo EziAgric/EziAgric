@@ -12,8 +12,8 @@ importers:
         specifier: ^3.2.1
         version: 3.2.1(react-native@0.89.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@18.3.31)(react@18.3.1)(supports-color@8.1.1))(react@18.3.1)
       '@react-native-community/netinfo':
-        specifier: ~12.1.2
-        version: 12.1.2(react-native@0.89.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@18.3.31)(react@18.3.1)(supports-color@8.1.1))(react@18.3.1)
+        specifier: ~12.1.5
+        version: 12.1.5(react-native@0.89.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@18.3.31)(react@18.3.1)(supports-color@8.1.1))(react@18.3.1)
       '@react-navigation/native':
         specifier: ^6.1.17
         version: 6.1.18(react-native@0.89.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@18.3.31)(react@18.3.1)(supports-color@8.1.1))(react@18.3.1)
@@ -1225,8 +1225,8 @@ packages:
       react: '*'
       react-native: '*'
 
-  '@react-native-community/netinfo@12.1.2':
-    resolution: {integrity: sha512-2pRcNkcd7ztQBIvwlLKnZdSBTTE6SiiL0qnmr1btjZemazyZGyOG/nxWZLVJx5bOKZfvt8fF2j8h+saYeN/gew==}
+  '@react-native-community/netinfo@12.1.5':
+    resolution: {integrity: sha512-qh6L+3q8NFS0qXOw4UB9+YCNjJm2qDJQQ6qGV8FdkZtxluGV+EQQQlkseXj7YoAwBpJXDI53SWv4wtAnjyEkMg==}
     peerDependencies:
       react: '*'
       react-native: '>=0.59'
@@ -6563,7 +6563,7 @@ snapshots:
       react: 18.3.1
       react-native: 0.89.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@18.3.31)(react@18.3.1)(supports-color@8.1.1)
 
-  '@react-native-community/netinfo@12.1.2(react-native@0.89.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@18.3.31)(react@18.3.1)(supports-color@8.1.1))(react@18.3.1)':
+  '@react-native-community/netinfo@12.1.5(react-native@0.89.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@18.3.31)(react@18.3.1)(supports-color@8.1.1))(react@18.3.1)':
     dependencies:
       react: 18.3.1
       react-native: 0.89.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@18.3.31)(react@18.3.1)(supports-color@8.1.1)
